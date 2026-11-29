@@ -16,9 +16,14 @@ Get the latest build from the [Releases page](https://github.com/satvik1808/vlc-
   video and audio files. Uninstall it from Windows Settings → Apps.
 - **`VLCRedesign-<version>-portable-win64.zip`**: unzip and run `VLCRedesign.exe`.
 
-Both are self-contained: libVLC is bundled, so you don't need VLC or Python installed.
+- **`VLCRedesign-<version>-macos-arm64.dmg`**: for Apple Silicon Macs. Open it and drag
+  *VLCRedesign* to Applications.
+
+All of them are self-contained: libVLC is bundled, so you don't need VLC or Python installed.
 The builds aren't code-signed, so Windows SmartScreen may warn the first time you run one.
-Click **More info → Run anyway**.
+Click **More info → Run anyway**. On a Mac, the first time, right-click the app and choose
+**Open**. Opening files from Finder (double-click or "Open with") isn't supported on macOS yet,
+so use drag and drop or ⌘O. (On a Mac, the Ctrl shortcuts below use ⌘ instead.)
 
 ## Build the installer
 
