@@ -33,6 +33,27 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 The build needs VLC 3 (64-bit) installed, because its libVLC is what gets bundled, and
 [Inno Setup 6](https://jrsoftware.org/isinfo.php). The output goes to `build\`.
 
+## Build for macOS
+
+```bash
+.venv/bin/python -m pip install pyinstaller
+```
+
+```bash
+packaging/build_mac.sh /path/to/VLC.app
+```
+
+The VLC.app must match your Python's CPU architecture (on Apple Silicon, the **arm64** or
+universal VLC build): its libVLC and plugins are bundled into `VLCRedesign.app`. Without an
+argument the script looks in `build/vlc-<arch>/`, `~/Applications` and `/Applications`. The
+output is `build/dist/VLCRedesign.app` and `build/VLCRedesign-<version>-macos-<arch>.dmg`. The
+app is ad-hoc signed, not notarised, so the first time, right-click it and choose **Open**.
+
+To run from source on a Mac, create the venv with `python3 -m venv .venv`, install the
+requirements with `.venv/bin/python -m pip install -r requirements.txt`, then run
+`.venv/bin/python -m vlcredesign`. The player looks for VLC.app in `~/Applications` and
+`/Applications`, or in the `VLC_PATH` environment variable.
+
 ## Run from source
 
 Requirements:

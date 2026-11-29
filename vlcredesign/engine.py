@@ -8,9 +8,41 @@ import time
 from PySide6.QtCore import QObject, QTimer, Signal
 
 
+def _prepare_libvlc_path_mac() -> None:
+    """Find a libVLC whose architecture matches this Python (bundled copy, VLC_PATH, VLC.app)."""
+    import ctypes
+    candidates = []
+    if getattr(sys, "frozen", False):
+        # packaged .app: libVLC ships in Contents/Frameworks/vlc (or next to the executable)
+        candidates.append(os.path.join(getattr(sys, "_MEIPASS", ""), "vlc"))
+        candidates.append(os.path.join(os.path.dirname(sys.executable), "vlc"))
+    env = os.environ.get("VLC_PATH", "")
+    if env:
+        candidates += [env, os.path.join(env, "Contents", "MacOS")]
+    for app in (os.path.expanduser("~/Applications/VLC.app"), "/Applications/VLC.app"):
+        candidates.append(os.path.join(app, "Contents", "MacOS"))
+    for d in candidates:
+        lib = os.path.join(d, "lib", "libvlc.dylib")
+        core = os.path.join(d, "lib", "libvlccore.dylib")
+        if not (os.path.isfile(lib) and os.path.isfile(core)):
+            continue
+        try:
+            ctypes.CDLL(core)  # fails here if the build is for the wrong CPU architecture
+        except OSError:
+            continue
+        os.environ["PYTHON_VLC_LIB_PATH"] = lib
+        os.environ.setdefault("PYTHON_VLC_MODULE_PATH", os.path.join(d, "plugins"))
+        return
+
+
 def _prepare_libvlc_path() -> None:
-    """Help python-vlc find libvlc.dll (VLC install dir, or VLC_PATH env var)."""
-    if sys.platform != "win32" or os.environ.get("PYTHON_VLC_LIB_PATH"):
+    """Help python-vlc find libVLC (VLC install dir, or VLC_PATH env var)."""
+    if os.environ.get("PYTHON_VLC_LIB_PATH"):
+        return
+    if sys.platform == "darwin":
+        _prepare_libvlc_path_mac()
+        return
+    if sys.platform != "win32":
         return
     candidates = []
     if getattr(sys, "frozen", False):
