@@ -24,8 +24,29 @@ def png_bytes(size: int) -> bytes:
     return bytes(ba)
 
 
+def write_icns(out: str) -> None:
+    """macOS: build an .iconset folder and convert it with iconutil."""
+    import shutil
+    import subprocess
+    import tempfile
+    tmp = tempfile.mkdtemp()
+    iconset = os.path.join(tmp, "app.iconset")
+    os.mkdir(iconset)
+    for s in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            name = f"icon_{s}x{s}{'@2x' if scale == 2 else ''}.png"
+            with open(os.path.join(iconset, name), "wb") as fh:
+                fh.write(png_bytes(s * scale))
+    subprocess.run(["iconutil", "-c", "icns", iconset, "-o", out], check=True)
+    shutil.rmtree(tmp)
+    print("wrote", out)
+
+
 def main() -> None:
     QGuiApplication(sys.argv)
+    if "--icns" in sys.argv:
+        write_icns(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.icns"))
+        return
     sizes = [16, 24, 32, 48, 64, 128, 256]
     images = [png_bytes(s) for s in sizes]
     header = struct.pack("<HHH", 0, 1, len(sizes))
