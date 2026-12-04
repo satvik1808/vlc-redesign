@@ -25,6 +25,15 @@ Click **More info → Run anyway**. On a Mac, the first time, right-click the ap
 **Open**. Opening files from Finder (double-click or "Open with") isn't supported on macOS yet,
 so use drag and drop or ⌘O. (On a Mac, the Ctrl shortcuts below use ⌘ instead.)
 
+### Updates
+
+From 0.1.9 on, the player checks GitHub for a new release when it starts and once a day
+(turn it off under Settings → Playback, or use **Check for Updates…** in the main menu). When
+there is one, a card offers **Update now**: it downloads the new installer (Windows) or disk
+image (Mac), checks it against the release's `.sha256` file, installs it and restarts the app.
+The portable zip, and a Mac app it can't write to (still on the disk image, or in a folder
+your account can't change), only get a link to the download page.
+
 ## Build the installer
 
 ```bash
@@ -53,6 +62,19 @@ universal VLC build): its libVLC and plugins are bundled into `VLCRedesign.app`.
 argument the script looks in `build/vlc-<arch>/`, `~/Applications` and `/Applications`. The
 output is `build/dist/VLCRedesign.app` and `build/VLCRedesign-<version>-macos-<arch>.dmg`. The
 app is ad-hoc signed, not notarised, so the first time, right-click it and choose **Open**.
+
+## Publishing a release
+
+Bump `__version__` in `vlcredesign/__init__.py`, build on each platform, then create a release
+tagged `v<version>` and upload each file **with its `.sha256`** (the build scripts write them).
+The in-app updater only installs an asset that has a matching `.sha256` next to it, and it reads
+the version from the tag, so keep the `v<version>` tag and the file names as the scripts make them.
+
+```bash
+gh release create v0.1.9 build/VLCRedesign-0.1.9-macos-arm64.dmg build/VLCRedesign-0.1.9-macos-arm64.dmg.sha256 --notes "…"
+```
+
+Add the Windows files to the same release with `gh release upload v0.1.9 <files>`.
 
 To run from source on a Mac, create the venv with `python3 -m venv .venv`, install the
 requirements with `.venv/bin/python -m pip install -r requirements.txt`, then run
@@ -132,6 +154,7 @@ vlcredesign/
   icons.py       line-icon set and the cone artwork
   theme.py       colour tokens and the Qt stylesheet
   store.py       JSON persistence and helpers
+  updater.py     checks GitHub releases, downloads, verifies and installs updates
 ```
 
 ## Planned / future upgrades
@@ -142,7 +165,6 @@ Not implemented yet:
 - Winter-themed and Halloween-themed icons
 - YouTube integration
 - YouTube direct download (scope to be decided)
-- Auto-update from within the app
 - Generalized aggregator and viewer for Prime Video and other streaming services
 
 ## License

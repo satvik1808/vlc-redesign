@@ -71,11 +71,19 @@ This package bundles third-party software:
 Copy-Item (Join-Path $root "README.md") $dist
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $dist "LICENSE.txt")
 
+# writes <file>.sha256 ("<hex>  <name>"); the in-app updater checks downloads against it.
+# Upload it to the release next to the file.
+function Write-Sha256([string]$file) {
+    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
+    "$hash  $(Split-Path -Leaf $file)" | Set-Content -Encoding ascii -NoNewline "$file.sha256"
+}
+
 # 4. portable zip
 $zip = Join-Path $build "VLCRedesign-$version-portable-win64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path $dist -DestinationPath $zip -CompressionLevel Optimal
 Write-Host "portable: $zip"
+Write-Sha256 $zip
 
 # 5. installer
 $exts = "mp4 mkv avi mov wmv webm m4v mpg mpeg flv ts m2ts mts 3gp ogv vob divx rm rmvb asf f4v " +
@@ -93,4 +101,6 @@ if (-not $Iscc) {
 if (-not $Iscc) { throw "Inno Setup 6 (ISCC.exe) not found" }
 & $Iscc /Q "/DAppVersion=$version" (Join-Path $PSScriptRoot "installer.iss")
 if ($LASTEXITCODE) { throw "ISCC failed" }
-Write-Host "installer: $(Join-Path $build "VLCRedesign-$version-setup-win64.exe")"
+$setup = Join-Path $build "VLCRedesign-$version-setup-win64.exe"
+Write-Sha256 $setup
+Write-Host "installer: $setup (+ .sha256)"

@@ -8,7 +8,7 @@ import re
 from PySide6.QtCore import (
     QByteArray, QEasingCurve, QEvent, QPoint, QRect, QRectF, QStandardPaths, Qt, QTimer, QUrl,
 )
-from PySide6.QtGui import QColor, QCursor, QFont, QKeySequence, QPainter, QPainterPath, QPixmap, QRegion, QShortcut
+from PySide6.QtGui import QColor, QCursor, QDesktopServices, QFont, QKeySequence, QPainter, QPainterPath, QPixmap, QRegion, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel, QMenu,
     QMessageBox,
@@ -23,6 +23,7 @@ from .panels import QueuePanel, SettingsPanel, TracksPopup, subtitle_args_from_s
 from .store import MEDIA_EXT, SUB_EXT, Store, fmt_short, fmt_time, mrl_to_path, title_of, to_mrl
 from .anim import Tween
 from .preview import FramePreviewer, PreviewPopup
+from .updater import Updater
 from .widgets import OVERLAY_OPACITY, IconButton, Panel, PlayButton, SeekBar, VolumeWedge
 
 APP_TITLE = "VLC Media Player"
@@ -359,6 +360,56 @@ class InfoPanel(Panel):
         self.adjustSize()
 
 
+class UpdatePanel(Panel):
+    """'Update available' card shown at the bottom of the stage."""
+
+    def __init__(self, parent):
+        super().__init__(parent, radius=8)
+        self.setFixedWidth(320)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(6)
+        self.title = QLabel()
+        self.title.setStyleSheet(f"color:{theme.TEXT}; font-size:13.5px; font-weight:600;")
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        self.message.setStyleSheet(f"color:{theme.TEXT_DIM}; font-size:12px;")
+        lay.addWidget(self.title)
+        lay.addWidget(self.message)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 6, 0, 0)
+        row.setSpacing(8)
+        self.primary = QPushButton()
+        self.primary.setCursor(Qt.PointingHandCursor)
+        self.primary.setStyleSheet(
+            f"QPushButton {{ background:{theme.ACCENT}; color:#111; border:none; font-weight:600; }}"
+            f"QPushButton:hover {{ background:#f39a35; }}"
+            f"QPushButton:disabled {{ background:{theme.ACCENT_DARK}; color:{theme.TEXT_DIM}; }}")
+        self.later = QPushButton("Later")
+        self.skip = QPushButton("Skip this version")
+        self.skip.setStyleSheet(f"QPushButton {{ background:transparent; border:none; color:{theme.TEXT_DIM}; }}"
+                                f"QPushButton:hover {{ color:{theme.TEXT}; }}")
+        row.addWidget(self.primary)
+        row.addWidget(self.later)
+        row.addStretch(1)
+        row.addWidget(self.skip)
+        lay.addLayout(row)
+
+    def show_state(self, title: str, message: str, primary: str | None,
+                   later: str | None = "Later", skip: bool = False) -> None:
+        self.title.setText(title)
+        self.message.setText(message)
+        self.primary.setVisible(primary is not None)
+        self.primary.setEnabled(True)
+        if primary:
+            self.primary.setText(primary)
+        self.later.setVisible(later is not None)
+        if later:
+            self.later.setText(later)
+        self.skip.setVisible(skip)
+        self.adjustSize()
+
+
 # ---------------------------------------------------------------------------
 class MainWindow(QWidget):
     def __init__(self, files: list[str] | None = None):
@@ -398,11 +449,15 @@ class MainWindow(QWidget):
         self.tracks = TracksPopup(self)
         self.stats_panel = InfoPanel(self.stage, mono=True)
         self.osd_panel = InfoPanel(self.stage)
-        for w in (self.library, self.queue_panel, self.settings, self.tracks, self.stats_panel, self.osd_panel):
+        self.update_panel = UpdatePanel(self.stage)
+        for w in (self.library, self.queue_panel, self.settings, self.tracks, self.stats_panel, self.osd_panel,
+                  self.update_panel):
             w.hide()
 
         self.queue_panel.slide = self.settings.slide = (36, 0)
         self.tracks.slide = (0, 14)
+        self.update_panel.slide = (0, 14)
+        self.update_panel.max_opacity = 0.97
         # see-through over the video, like the library pane
         for w in (self.queue_panel, self.settings, self.tracks):
             w.max_opacity = OVERLAY_OPACITY
@@ -431,6 +486,13 @@ class MainWindow(QWidget):
         self._restore()
         if not winframe.IS_WIN:
             QApplication.instance().installEventFilter(self)  # fallback edge-resize
+
+        self.updater = Updater(self)
+        self._update_info: dict | None = None
+        self._manual_update_check = False
+        self._wire_updater()
+        if self.store.get("auto_update", True):
+            self.updater.start_periodic()
 
         if files:
             QTimer.singleShot(0, lambda: self.open_paths(files))
@@ -526,6 +588,9 @@ class MainWindow(QWidget):
         left = (lib_w if self._lib_open else vr.left()) + 12
         self.stats_panel.move(left, vr.top() + 12)
         self.osd_panel.move(left, vr.top() + 12 + (self.stats_panel.height() + 8 if self.stats_panel.isVisible() else 0))
+        up = self.update_panel
+        up.adjustSize()
+        up.place(QRect(vr.center().x() - up.width() // 2, vr.bottom() - up.height() - 16, up.width(), up.height()))
 
     def _show_overlay(self, w: QWidget) -> None:
         w.show()
@@ -550,7 +615,8 @@ class MainWindow(QWidget):
         self.layout_stage()
 
     def _animated_panels(self) -> tuple:
-        return (self.library, self.queue_panel, self.settings, self.tracks, self.osd_panel, self.stats_panel)
+        return (self.library, self.queue_panel, self.settings, self.tracks, self.osd_panel, self.stats_panel,
+                self.update_panel)
 
     def _place_library(self) -> int:
         r = self.stage.rect()
@@ -1169,6 +1235,119 @@ class MainWindow(QWidget):
         self.settings.c_sleep.setCurrentIndex(0)
         self.osd("Sleep timer: paused")
 
+    # -- updates -------------------------------------------------------------------------
+    def _wire_updater(self) -> None:
+        u, p = self.updater, self.update_panel
+        u.available.connect(self._update_available)
+        u.up_to_date.connect(self._update_none)
+        u.check_failed.connect(self._update_check_failed)
+        u.progress.connect(self._update_progress)
+        u.ready.connect(self._update_ready)
+        u.download_failed.connect(self._update_download_failed)
+        p.primary.clicked.connect(self._update_primary)
+        p.later.clicked.connect(self._hide_update_panel)
+        p.skip.clicked.connect(self._update_skip)
+
+    def set_auto_update(self, on: bool) -> None:
+        self.store.set("auto_update", on)
+        if on:
+            self.updater.start_periodic(1000)
+        else:
+            self.updater.stop_periodic()
+
+    def check_for_updates(self) -> None:
+        self._manual_update_check = True
+        self.osd("Checking for updates…")
+        self.updater.check()
+
+    def _show_update_panel(self) -> None:
+        self.layout_stage()
+        self.update_panel.animate_open(True, 200)
+        self.update_panel.raise_()
+
+    def _hide_update_panel(self) -> None:
+        self.update_panel.animate_open(False, 200)
+
+    def _update_available(self, info: dict) -> None:
+        manual, self._manual_update_check = self._manual_update_check, False
+        if not manual and info["version"] == self.store.get("update_skip"):
+            return
+        if self.updater._busy:
+            return
+        self._update_info = info
+        if info["can_install"]:
+            msg = f"You have {__version__}. The app will restart to finish updating."
+            primary = "Update now"
+        else:
+            msg = f"You have {__version__}. Download the new version from GitHub."
+            primary = "Download…"
+        self.update_panel.show_state(f"VLC Redesign {info['version']} is available", msg, primary, skip=True)
+        self._show_update_panel()
+
+    def _update_none(self) -> None:
+        if self._manual_update_check:
+            self._manual_update_check = False
+            self.osd(f"You're up to date ({__version__})")
+
+    def _update_check_failed(self, err: str) -> None:
+        if self._manual_update_check:
+            self._manual_update_check = False
+            self.osd("Couldn't check for updates")
+
+    def _update_primary(self) -> None:
+        info = self._update_info
+        if not info:
+            return
+        if not info["can_install"]:
+            QDesktopServices.openUrl(QUrl(info["url"]))
+            self._hide_update_panel()
+            return
+        self.update_panel.show_state(f"Updating to {info['version']}", "Downloading…", "Downloading…",
+                                     later="Cancel")
+        self.update_panel.primary.setEnabled(False)
+        self.update_panel.later.clicked.disconnect()
+        self.update_panel.later.clicked.connect(self._cancel_update)
+        self.layout_stage()
+        self.updater.download()
+
+    def _cancel_update(self) -> None:
+        self.updater.cancel()
+
+    def _restore_later_button(self) -> None:
+        self.update_panel.later.clicked.disconnect()
+        self.update_panel.later.clicked.connect(self._hide_update_panel)
+
+    def _update_progress(self, got: int, total: int) -> None:
+        mb = got / 1_048_576
+        text = f"Downloading… {mb:.0f} of {total / 1_048_576:.0f} MB" if total else f"Downloading… {mb:.0f} MB"
+        self.update_panel.message.setText(text)
+
+    def _update_ready(self, path: str) -> None:
+        self._restore_later_button()
+        self.update_panel.show_state("Installing update", "Restarting…", None, later=None)
+        self.layout_stage()
+        try:
+            self.updater.install(path)
+        except Exception as exc:  # noqa: BLE001 - any failure falls back to the download page
+            self._update_info = dict(self._update_info or {}, can_install=False)
+            self.update_panel.show_state("Couldn't install the update",
+                                         f"{exc}\n\nYou can download it from GitHub instead.", "Download…")
+            self.layout_stage()
+            return
+        QTimer.singleShot(300, self.close)
+
+    def _update_download_failed(self, err: str) -> None:
+        self._restore_later_button()
+        cancelled = "cancel" in err.lower()
+        self.update_panel.show_state("Update cancelled" if cancelled else "Update failed",
+                                     "" if cancelled else err, "Try again")
+        self.layout_stage()
+
+    def _update_skip(self) -> None:
+        if self._update_info:
+            self.store.set("update_skip", self._update_info["version"])
+        self._hide_update_panel()
+
     # -- OSD / menus -----------------------------------------------------------------
     def osd(self, text: str) -> None:
         self.osd_panel.set_text(text)
@@ -1195,6 +1374,7 @@ class MainWindow(QWidget):
         top.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
         top.toggled.connect(self._set_on_top)
         m.addAction("Keyboard Shortcuts", self._show_shortcuts)
+        m.addAction("Check for Updates…", self.check_for_updates)
         m.addAction("About", self._about)
         m.addSeparator()
         m.addAction("Quit\tCtrl+Q", self.close)
@@ -1217,7 +1397,7 @@ class MainWindow(QWidget):
     def _about(self) -> None:
         from .engine import vlc
         QMessageBox.about(self, "About", (
-            "<b>VLC Redesign</b><br>A desktop player built on the 'VLC Redesign' Figma concept.<br><br>"
+            f"<b>VLC Redesign</b> {__version__}<br>A desktop player built on the 'VLC Redesign' Figma concept.<br><br>"
             f"Playback engine: libVLC {vlc.libvlc_get_version().decode()}<br><br>"
             "Copyright © 2026 satvik1808. Free software under the GNU GPL v3 or later; "
             "there is NO WARRANTY.<br>"
@@ -1280,6 +1460,8 @@ class MainWindow(QWidget):
             st.save()
         except OSError:
             pass
+        self.updater.stop_periodic()
+        self.updater.cancel()
         thumbs.loader().shutdown()
         self.preview_popup.close()
         self.previewer.release()

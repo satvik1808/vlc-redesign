@@ -288,9 +288,17 @@ class SettingsPanel(Panel):
         stops = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
         self.s_speed = GoldSlider(0.25, 2.0, 1.0, ticks=stops, labels=[(s, f"{s:g}") for s in stops], step=0.05)
         v.addWidget(self.s_speed)
+        v.addWidget(_divider())
+        self.t_updates = Toggle(st.get("auto_update", True))
+        v.addWidget(_row("Check for Updates Automatically", self.t_updates,
+                         "Looks for a new release on GitHub when the app starts and once a day"))
+        b_check = QPushButton("Check for updates now")
+        b_check.clicked.connect(app.check_for_updates)
+        v.addWidget(b_check)
         v.addStretch(1)
         self.stack.addWidget(page)
 
+        self.t_updates.toggled.connect(app.set_auto_update)
         self.t_cues.toggled.connect(app.set_sub_timeline)
         self.t_stats.toggled.connect(app.set_stats_visible)
         self.t_resume.toggled.connect(lambda on: st.set("resume", on))

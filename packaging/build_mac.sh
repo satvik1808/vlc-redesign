@@ -106,5 +106,7 @@ cp -a "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -quiet -volname "VLC Redesign" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 rm -rf "$STAGE"
+# checksum for the in-app updater; upload it to the release next to the dmg
+(cd "$BUILD" && shasum -a 256 "$(basename "$DMG")" > "$DMG.sha256")
 echo "app: $APP"
-echo "dmg: $DMG"
+echo "dmg: $DMG (+ .sha256)"

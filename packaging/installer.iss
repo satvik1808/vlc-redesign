@@ -60,3 +60,11 @@ Root: HKA; Subkey: "Software\Classes\VLCRedesign.Media\shell\open\command"; Valu
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; the in-app updater runs this installer with /VERYSILENT /autoupdate=1: start the app again afterwards
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: IsAutoUpdate
+
+[Code]
+function IsAutoUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:autoupdate|0}') = '1';
+end;
