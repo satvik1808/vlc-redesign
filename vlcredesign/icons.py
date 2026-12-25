@@ -101,12 +101,15 @@ def icon(name: str, size: int = 16, color: str = "#d6d6d6") -> QIcon:
 # The VLC cone, drawn with vector paths (title bar) and as pixel art (idle).
 
 def paint_cone(p: QPainter, rect: QRectF) -> None:
-    """Small vector traffic cone, as in the title bar of the design."""
+    """Small vector traffic cone, upside down: the app's logo."""
     w, h = rect.width(), rect.height()
     x, y = rect.x(), rect.y()
     p.save()
     p.setRenderHint(QPainter.Antialiasing)
     p.setPen(Qt.NoPen)
+    # the shapes below describe an upright cone; mirror them so it stands on its tip
+    p.translate(0, 2 * y + h)
+    p.scale(1, -1)
     body = QPainterPath()
     body.moveTo(x + w * 0.42, y + h * 0.04)
     body.lineTo(x + w * 0.58, y + h * 0.04)
@@ -132,21 +135,21 @@ def paint_cone(p: QPainter, rect: QRectF) -> None:
 
 
 PIXEL_CONE = [
-    ".......OO.......",
-    "......OOOO......",
-    "......OOOO......",
-    ".....WWWWWW.....",
-    ".....WWWWWW.....",
-    "....OOOOOOOO....",
-    "....OOOOOOOO....",
-    "...WWWWWWWWWW...",
-    "...WWWWWWWWWW...",
-    "..OOOOOOOOOOOO..",
-    "..OOOOOOOOOOOO..",
-    "..OOOOOOOOOOOO..",
+    "DDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDD",
     ".DDDDDDDDDDDDDD.",
-    "DDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDD",
+    "..OOOOOOOOOOOO..",
+    "..OOOOOOOOOOOO..",
+    "..OOOOOOOOOOOO..",
+    "...WWWWWWWWWW...",
+    "...WWWWWWWWWW...",
+    "....OOOOOOOO....",
+    "....OOOOOOOO....",
+    ".....WWWWWW.....",
+    ".....WWWWWW.....",
+    "......OOOO......",
+    "......OOOO......",
+    ".......OO.......",
 ]
 _PIXEL_COLORS = {"O": "#f08a1c", "W": "#ececec", "D": "#b85f0a"}
 

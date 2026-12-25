@@ -71,10 +71,10 @@ The in-app updater only installs an asset that has a matching `.sha256` next to 
 the version from the tag, so keep the `v<version>` tag and the file names as the scripts make them.
 
 ```bash
-gh release create v0.1.9 build/VLCRedesign-0.1.9-macos-arm64.dmg build/VLCRedesign-0.1.9-macos-arm64.dmg.sha256 --notes "…"
+gh release create v0.1.10 build/VLCRedesign-0.1.10-macos-arm64.dmg build/VLCRedesign-0.1.10-macos-arm64.dmg.sha256 --notes "…"
 ```
 
-Add the Windows files to the same release with `gh release upload v0.1.9 <files>`.
+Add the Windows files to the same release with `gh release upload v0.1.10 <files>`.
 
 To run from source on a Mac, create the venv with `python3 -m venv .venv`, install the
 requirements with `.venv/bin/python -m pip install -r requirements.txt`, then run
@@ -179,7 +179,7 @@ The packaged builds also bundle libVLC and its plugins (LGPL-2.1+ / GPL-2.0+), Q
 (LGPL-3.0), python-vlc (LGPL-2.1+) and Python (PSF). Their licences and source links are in
 `THIRD-PARTY-NOTICES.txt` and `vlc\COPYING.txt` inside the app.
 
-The cone on the start screen (`vlcredesign/assets/vlc-cone-256.png`) is VLC's own icon artwork,
+The cone on the start screen (`vlcredesign/assets/vlc-cone-256.png`) is VLC's own icon artwork turned upside down,
 (c) VideoLAN, distributed with VLC under GPL-2.0-or-later. The VLC name and cone are trademarks of
 VideoLAN; this project uses them only to identify VLC and is not affiliated with VideoLAN.
 

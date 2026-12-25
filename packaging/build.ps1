@@ -60,7 +60,7 @@ This package bundles third-party software:
   Source code: https://download.videolan.org/pub/videolan/vlc/
   VLC is a trademark of VideoLAN. This project is not affiliated with VideoLAN.
 
-* VLC cone artwork (assets\vlc-cone-256.png) - taken from VLC's application icon,
+* VLC cone artwork (assets\vlc-cone-256.png) - VLC's application icon turned upside down,
   (c) VideoLAN, distributed with VLC under GPL-2.0-or-later. Used here to identify VLC,
   on which this player is built. The cone is a VideoLAN trademark.
 
