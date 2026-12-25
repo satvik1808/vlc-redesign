@@ -9,7 +9,8 @@ overlay panels for the queue, settings and tracks.
 
 ## Download
 
-Get the latest build from the [Releases page](https://github.com/satvik1808/vlc-redesign/releases/latest):
+Get the latest build from the [Releases page](https://github.com/satvik1808/vlc-redesign/releases/latest).
+The latest Windows build is [0.1.8](https://github.com/satvik1808/vlc-redesign/releases/tag/v0.1.8).
 
 - **`VLCRedesign-<version>-setup-win64.exe`**: the installer. It installs for your user
   without admin rights, adds a Start menu entry, and can add the player to "Open with" for
